@@ -4,7 +4,9 @@
   // ---------- Setup ----------
   const cfg = window.APP_CONFIG || {};
   const DEMO = !cfg.SUPABASE_URL || cfg.SUPABASE_URL.startsWith("PASTE_") || !window.supabase;
-  const db = DEMO ? null : window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+  // Accept the URL even if it was pasted with "/rest/v1/" or a trailing slash on the end.
+  const baseUrl = DEMO ? "" : String(cfg.SUPABASE_URL).trim().replace(/\/(rest|auth)\/v1\/?$/, "").replace(/\/+$/, "");
+  const db = DEMO ? null : window.supabase.createClient(baseUrl, String(cfg.SUPABASE_ANON_KEY).trim());
 
   const $ = (id) => document.getElementById(id);
   let videos = [];
@@ -177,7 +179,11 @@
     msg.className = "msg"; msg.textContent = "Logging in…";
     if (DEMO) { $("login").close(); setAdmin(true); return; }
     const { error } = await db.auth.signInWithPassword({ email: $("l-email").value.trim(), password: $("l-pass").value });
-    if (error) { msg.className = "msg err"; msg.textContent = "Wrong email or password."; return; }
+    if (error) {
+      msg.className = "msg err";
+      msg.textContent = /invalid login credentials/i.test(error.message) ? "Wrong email or password." : "Login failed: " + error.message;
+      return;
+    }
     $("l-pass").value = "";
     $("login").close();
   });
