@@ -11,6 +11,7 @@
   const $ = (id) => document.getElementById(id);
   let videos = [];
   let isAdmin = false;
+  let openMonths = null; // month folders the viewer has open ("YYYY-MM")
 
   // ---------- YouTube helpers ----------
   // Accepts youtu.be/ID, youtube.com/watch?v=ID, /shorts/ID, /live/ID, /embed/ID, or a bare ID.
@@ -49,7 +50,8 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   };
   const fmtDay = (ymd) => toLocalDate(ymd).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-  const fmtShort = (ymd) => toLocalDate(ymd).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  const fmtMonth = (ym) => toLocalDate(ym + "-01").toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  const fmtShort =(ymd) => toLocalDate(ymd).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 
   // ---------- Data layer ----------
   const DEMO_KEY = "dwg-demo-videos";
@@ -147,8 +149,34 @@
       list.append(el("div", { class: "empty" }, "No practice videos yet.", isAdmin ? el("br") : null, isAdmin ? "Add one above." : null));
       return;
     }
+    // Group into month folders (newest first), each holding its day groups.
+    const sorted = sortVideos(videos);
+    const months = [];
+    for (const v of sorted) {
+      const key = v.practice_date.slice(0, 7);
+      if (!months.length || months[months.length - 1].key !== key) months.push({ key, items: [] });
+      months[months.length - 1].items.push(v);
+    }
+    if (!openMonths) openMonths = new Set([months[0].key]); // newest month starts open
+    for (const m of months) {
+      const practices = new Set(m.items.map((v) => v.practice_date)).size;
+      const folder = el("details", { class: "month" });
+      folder.open = openMonths.has(m.key);
+      folder.addEventListener("toggle", () => { folder.open ? openMonths.add(m.key) : openMonths.delete(m.key); });
+      folder.append(el("summary", {},
+        el("span", { class: "folder-icon", "aria-hidden": "true" }),
+        el("span", { class: "month-name" }, fmtMonth(m.key)),
+        el("span", { class: "month-count" }, `${practices} ${practices === 1 ? "practice" : "practices"}`)));
+      const body = el("div", { class: "month-body" });
+      folder.append(body);
+      list.append(folder);
+      renderDays(body, m.items);
+    }
+  }
+
+  function renderDays(list, items) {
     let currentDay = null;
-    for (const v of sortVideos(videos)) {
+    for (const v of items) {
       if (v.practice_date !== currentDay) {
         currentDay = v.practice_date;
         list.append(el("h3", { class: "day" }, fmtDay(currentDay)));
