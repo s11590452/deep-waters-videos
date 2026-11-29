@@ -52,7 +52,8 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   };
   const fmtDay = (ymd) => toLocalDate(ymd).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-  const fmtMonth = (ym) => toLocalDate(ym + "-01").toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  const fmtWeekday = (ymd) => toLocalDate(ymd).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  const fmtMonth =(ym) => toLocalDate(ym + "-01").toLocaleDateString(undefined, { month: "long", year: "numeric" });
   const fmtShort =(ymd) => toLocalDate(ymd).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 
   // ---------- Data layer ----------
@@ -151,8 +152,19 @@
       list.append(el("div", { class: "empty" }, "No practice videos yet.", isAdmin ? el("br") : null, isAdmin ? "Add one above." : null));
       return;
     }
-    // Group into month folders (newest first), each holding its day groups.
     const sorted = sortVideos(videos);
+
+    // Latest practice, shown large at the top.
+    const latest = sorted[0];
+    const clipTotal = sorted.reduce((n, v) => n + (v.source === "drive" ? v.clips.length : 1), 0);
+    list.append(
+      el("div", { class: "section-label" }, "Latest practice"),
+      tile(latest, "hero"),
+      el("div", { class: "section-label" }, "All practices",
+        el("span", { class: "stat" }, `${sorted.length} practices · ${clipTotal} clips`)));
+
+    // Group into month folders (newest first).
+
     const months = [];
     for (const v of sorted) {
       const key = v.practice_date.slice(0, 7);
@@ -161,7 +173,7 @@
     }
     if (!openMonths) openMonths = new Set([months[0].key]); // newest month starts open
     for (const m of months) {
-      const practices = new Set(m.items.map((v) => v.practice_date)).size;
+      const practices = m.items.length;
       const folder = el("details", { class: "month" });
       folder.open = openMonths.has(m.key);
       folder.addEventListener("toggle", () => { folder.open ? openMonths.add(m.key) : openMonths.delete(m.key); });
@@ -169,36 +181,33 @@
         el("span", { class: "folder-icon", "aria-hidden": "true" }),
         el("span", { class: "month-name" }, fmtMonth(m.key)),
         el("span", { class: "month-count" }, `${practices} ${practices === 1 ? "practice" : "practices"}`)));
-      const body = el("div", { class: "month-body" });
-      folder.append(body);
+      const grid = el("div", { class: "grid" });
+      for (const v of m.items) grid.append(tile(v));
+      folder.append(grid);
       list.append(folder);
-      renderDays(body, m.items);
     }
   }
 
-  function renderDays(list, items) {
-    let currentDay = null;
-    for (const v of items) {
-      if (v.practice_date !== currentDay) {
-        currentDay = v.practice_date;
-        list.append(el("h3", { class: "day" }, fmtDay(currentDay)));
-      }
-      const isDrive = v.source === "drive";
-      const thumbSrc = isDrive ? (v.clips[0] ? driveThumbUrl(v.clips[0].id) : "") : thumbUrl(v.youtube_id);
-      const img = el("img", { src: thumbSrc, alt: "", loading: "lazy" });
-      img.addEventListener("error", () => img.remove());
-      const clipCount = isDrive && v.clips.length > 1 ? el("span", { class: "badge" }, `${v.clips.length} clips`) : null;
-      const info = el("div", { class: "info" }, el("h4", {}, v.title), v.notes ? el("p", {}, v.notes) : null);
-      if (isAdmin && !isDrive) {
-        info.append(el("div", { class: "row-actions" },
-          el("button", { class: "del", type: "button", onclick: (e) => { e.stopPropagation(); onDelete(v); } }, "Delete")));
-      }
-      list.append(el("div", {
-        class: "video", role: "button", tabindex: "0",
-        onclick: () => openPlayer(v),
-        onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPlayer(v); } },
-      }, el("div", { class: "thumb" }, img, clipCount), info));
+  // One practice card: thumbnail on top, name and day underneath. kind = "hero" for the big latest card.
+  function tile(v, kind = "") {
+    const isDrive = v.source === "drive";
+    const nClips = isDrive ? v.clips.length : 1;
+    const thumbSrc = isDrive ? (v.clips[0] ? driveThumbUrl(v.clips[0].id) : "") : thumbUrl(v.youtube_id);
+    const img = el("img", { src: thumbSrc, alt: "", loading: kind === "hero" ? "eager" : "lazy" });
+    img.addEventListener("error", () => img.remove());
+    const meta = [fmtWeekday(v.practice_date), nClips > 1 ? `${nClips} clips` : null].filter(Boolean).join(" · ");
+    const body = el("div", { class: "tile-body" },
+      el("h4", {}, v.title),
+      el("p", { class: "tile-meta" }, meta),
+      v.notes ? el("p", { class: "tile-notes" }, v.notes) : null);
+    if (isAdmin && !isDrive) {
+      body.append(el("button", { class: "del", type: "button", onclick: (e) => { e.stopPropagation(); onDelete(v); } }, "Delete"));
     }
+    return el("div", {
+      class: "tile " + kind, role: "button", tabindex: "0", "aria-label": `Play ${v.title}`,
+      onclick: () => openPlayer(v),
+      onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPlayer(v); } },
+    }, el("div", { class: "thumb" }, img, el("span", { class: "play", "aria-hidden": "true" })), body);
   }
 
   function setAdmin(on) {
