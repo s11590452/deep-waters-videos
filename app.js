@@ -41,7 +41,9 @@
   // ---------- Google Drive helpers ----------
   const driveThumbUrl = (id) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w400`;
   const driveEmbedUrl = (id) => `https://drive.google.com/file/d/${encodeURIComponent(id)}/preview`;
-  const driveFolderUrl = (id) => `https://drive.google.com/drive/folders/${encodeURIComponent(id)}`;
+  // Opening the file page directly (not embedded) lets the Google Drive app or a signed-in Safari play it.
+  const driveFileUrl = (id) => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
+  const driveFolderUrl =(id) => `https://drive.google.com/drive/folders/${encodeURIComponent(id)}`;
 
   // ---------- Date helpers (dates stored as YYYY-MM-DD, treated as local) ----------
   const toLocalDate = (ymd) => { const [y, m, d] = ymd.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -227,8 +229,11 @@
     if (v.source === "drive") {
       const play = (i) => {
         $("p-frame").src = driveEmbedUrl(v.clips[i].id);
+        $("p-drive").href = driveFileUrl(v.clips[i].id);
         [...clipsBox.children].forEach((b, j) => b.classList.toggle("on", i === j));
       };
+      $("p-drive").hidden = false;
+      $("p-hint").hidden = false;
       if (v.clips.length > 1) {
         v.clips.forEach((c, i) => clipsBox.append(
           el("button", { type: "button", class: "clip", title: c.name, onclick: () => play(i) }, `Clip ${i + 1}`)));
@@ -236,9 +241,11 @@
       clipsBox.hidden = v.clips.length < 2;
       play(0);
       $("p-yt").href = driveFolderUrl(v.folder_id);
-      $("p-yt").textContent = "Open in Google Drive ↗";
+      $("p-yt").textContent = "All files & photos in Drive ↗";
     } else {
       clipsBox.hidden = true;
+      $("p-drive").hidden = true;
+      $("p-hint").hidden = true;
       $("p-frame").src = embedUrl(v.youtube_id);
       $("p-yt").href = watchUrl(v.youtube_id);
       $("p-yt").textContent = "Open in YouTube app ↗";

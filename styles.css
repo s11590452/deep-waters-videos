@@ -177,5 +177,8 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, .7); }
   font: inherit; font-size: .85rem; font-weight: 600; padding: 8px 14px; border-radius: 999px; cursor: pointer;
 }
 .clip.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.drive-btn { display: block; text-align: center; text-decoration: none; margin-top: 12px; }
+.drive-btn[hidden] { display: none; }
+.hint { margin: 8px 0 0; color: var(--muted); font-size: .8rem; text-align: center; }
 .notes { white-space: pre-wrap; color: var(--muted); font-size: .9rem; }
 .notes:empty { display: none; }
