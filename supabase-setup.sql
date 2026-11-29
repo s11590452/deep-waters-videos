@@ -32,3 +32,12 @@ create policy "Admin can delete videos"
   on public.videos for delete
   to authenticated
   using ((auth.jwt() ->> 'email') = 'deepwatersgrapplingclub@gmail.com');
+
+-- Table permissions for the website. Newer Supabase projects don't grant these automatically.
+-- The policies above still limit insert/delete to the admin email.
+grant usage on schema public to anon, authenticated;
+grant select on public.videos to anon, authenticated;
+grant insert, delete on public.videos to authenticated;
+
+-- Make the API notice the new table immediately.
+notify pgrst, 'reload schema';
