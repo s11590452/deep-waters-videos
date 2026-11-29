@@ -1,0 +1,34 @@
+-- Deep Waters Grappling – run this once in Supabase: SQL Editor → New query → paste → Run.
+-- BEFORE running: replace admin@example.com below (2 places) with the admin's email.
+
+create table if not exists public.videos (
+  id            uuid primary key default gen_random_uuid(),
+  title         text not null check (char_length(title) between 1 and 120),
+  notes         text check (char_length(notes) <= 1000),
+  practice_date date not null default current_date,
+  youtube_id    text not null check (youtube_id ~ '^[A-Za-z0-9_-]{11}$'),
+  created_at    timestamptz not null default now()
+);
+
+create index if not exists videos_practice_date_idx on public.videos (practice_date desc, created_at desc);
+
+-- Row Level Security: everyone can read, only the admin can change anything.
+alter table public.videos enable row level security;
+
+drop policy if exists "Anyone can view videos" on public.videos;
+create policy "Anyone can view videos"
+  on public.videos for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Admin can add videos" on public.videos;
+create policy "Admin can add videos"
+  on public.videos for insert
+  to authenticated
+  with check ((auth.jwt() ->> 'email') = 'admin@example.com');
+
+drop policy if exists "Admin can delete videos" on public.videos;
+create policy "Admin can delete videos"
+  on public.videos for delete
+  to authenticated
+  using ((auth.jwt() ->> 'email') = 'admin@example.com');

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Deep Waters Grappling</title>
+
+  <!-- iPhone home-screen app settings -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Deep Waters">
+  <meta name="theme-color" content="#071a2e">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <img src="icon-192.png" alt="" class="logo">
+    <div>
+      <h1>Deep Waters Grappling</h1>
+      <p class="sub">Practice videos</p>
+    </div>
+  </header>
+
+  <div id="demo-banner" class="banner" hidden>
+    Demo mode – showing sample videos. Add your Supabase keys in <code>config.js</code> to go live.
+  </div>
+
+  <!-- Admin: add video -->
+  <section id="admin-panel" class="card admin" hidden>
+    <div class="admin-head">
+      <h2>Add a video</h2>
+      <button id="logout-btn" class="link-btn" type="button">Log out</button>
+    </div>
+    <form id="add-form" autocomplete="off">
+      <label>YouTube link
+        <input id="f-url" type="url" inputmode="url" placeholder="https://youtu.be/…" required>
+      </label>
+      <div id="url-preview" class="url-preview" hidden></div>
+      <label>Title
+        <input id="f-title" type="text" placeholder="e.g. Guard passing – knee cut" required maxlength="120">
+      </label>
+      <label>Practice date
+        <input id="f-date" type="date" required>
+      </label>
+      <label>Notes <span class="muted">(optional)</span>
+        <textarea id="f-notes" rows="2" maxlength="1000" placeholder="What was covered"></textarea>
+      </label>
+      <button id="add-btn" class="primary" type="submit">Add video</button>
+      <p id="add-msg" class="msg" role="status"></p>
+    </form>
+  </section>
+
+  <main id="list" aria-live="polite">
+    <p class="muted center">Loading…</p>
+  </main>
+
+  <footer class="foot">
+    <button id="admin-link" class="link-btn" type="button">Admin</button>
+  </footer>
+
+  <!-- Player -->
+  <dialog id="player" class="sheet">
+    <div class="sheet-inner">
+      <div class="sheet-head">
+        <div>
+          <h3 id="p-title"></h3>
+          <p id="p-date" class="muted"></p>
+        </div>
+        <button id="p-close" class="close" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="frame"><iframe id="p-frame" title="Video player" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+      <p id="p-notes" class="notes"></p>
+      <a id="p-yt" class="link-btn" target="_blank" rel="noopener">Open in YouTube app ↗</a>
+    </div>
+  </dialog>
+
+  <!-- Admin login -->
+  <dialog id="login" class="sheet">
+    <form id="login-form" class="sheet-inner" method="dialog">
+      <div class="sheet-head">
+        <h3>Admin login</h3>
+        <button id="l-close" class="close" type="button" aria-label="Close">✕</button>
+      </div>
+      <label>Email <input id="l-email" type="email" autocomplete="username" required></label>
+      <label>Password <input id="l-pass" type="password" autocomplete="current-password" required></label>
+      <button class="primary" type="submit">Log in</button>
+      <p id="l-msg" class="msg" role="status"></p>
+    </form>
+  </dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
