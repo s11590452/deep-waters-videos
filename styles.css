@@ -143,8 +143,8 @@ h1 { margin: 16px 0 0; line-height: 0; }
 }
 .type-chip { right: 7px; top: 7px; color: #0b0f0d; }
 .t-openmat { background: #5cc8f0; }
-.t-seminar { background: #c4a5ff; }
-.t-event { background: #f6c048; }
+/* Seminars share the gold event style */
+.t-seminar, .t-event { background: #f6c048; }
 .clips-chip { right: 7px; bottom: 7px; background: rgba(0, 0, 0, .65); color: #fff; letter-spacing: .03em; text-transform: none; font-weight: 700; }
 
 .tile-body { padding: 9px 11px 11px; min-width: 0; }
