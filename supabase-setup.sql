@@ -25,10 +25,10 @@ drop policy if exists "Admin can add videos" on public.videos;
 create policy "Admin can add videos"
   on public.videos for insert
   to authenticated
-  with check ((auth.jwt() ->> 'email') = 'admin@example.com');
+  with check ((auth.jwt() ->> 'email') = 'deepwatersgrapplingclub@gmail.com');
 
 drop policy if exists "Admin can delete videos" on public.videos;
 create policy "Admin can delete videos"
   on public.videos for delete
   to authenticated
-  using ((auth.jwt() ->> 'email') = 'admin@example.com');
+  using ((auth.jwt() ->> 'email') = 'deepwatersgrapplingclub@gmail.com');
