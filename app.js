@@ -12,6 +12,7 @@
   let videos = [];
   let isAdmin = false;
   let openMonths = null; // month folders the viewer has open ("YYYY-MM")
+  let monthObserver = null;
 
   // ---------- YouTube helpers ----------
   // Accepts youtu.be/ID, youtube.com/watch?v=ID, /shorts/ID, /live/ID, /embed/ID, or a bare ID.
@@ -53,7 +54,9 @@
   };
   const fmtDay = (ymd) => toLocalDate(ymd).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
   const fmtWeekday = (ymd) => toLocalDate(ymd).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-  const fmtMonth =(ym) => toLocalDate(ym + "-01").toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  const fmtWeekdayOnly = (ymd) => toLocalDate(ymd).toLocaleDateString(undefined, { weekday: "long" });
+  const fmtMonthShort = (ym) => toLocalDate(ym + "-01").toLocaleDateString(undefined, { month: "short" }) + " ’" + ym.slice(2, 4);
+  const fmtMonth = (ym) => toLocalDate(ym + "-01").toLocaleDateString(undefined, { month: "long", year: "numeric" });
   const fmtShort =(ymd) => toLocalDate(ymd).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 
   // ---------- Data layer ----------
@@ -154,17 +157,7 @@
     }
     const sorted = sortVideos(videos);
 
-    // Latest practice, shown large at the top.
-    const latest = sorted[0];
-    const clipTotal = sorted.reduce((n, v) => n + (v.source === "drive" ? v.clips.length : 1), 0);
-    list.append(
-      el("div", { class: "section-label" }, "Latest practice"),
-      tile(latest, "hero"),
-      el("div", { class: "section-label" }, "All practices",
-        el("span", { class: "stat" }, `${sorted.length} practices · ${clipTotal} clips`)));
-
     // Group into month folders (newest first).
-
     const months = [];
     for (const v of sorted) {
       const key = v.practice_date.slice(0, 7);
@@ -172,42 +165,107 @@
       months[months.length - 1].items.push(v);
     }
     if (!openMonths) openMonths = new Set([months[0].key]); // newest month starts open
+
+    // Quick stats + latest practice, shown large at the top.
+    const clipCount = (v) => (v.source === "drive" ? v.clips.length : 1);
+    const clipTotal = sorted.reduce((n, v) => n + clipCount(v), 0);
+    list.append(
+      el("div", { class: "stats" },
+        stat(sorted.length, "Practices"), stat(clipTotal, "Clips"), stat(months.length, "Months")),
+      el("div", { class: "section-label" }, "Latest"),
+      tile(sorted[0], "hero"));
+
+    // Sticky month bar: tap a month to jump to (and open) its folder.
+    const folders = {};
+    const chips = {};
+    const bar = el("nav", { class: "month-bar", "aria-label": "Jump to month" });
     for (const m of months) {
-      const practices = m.items.length;
-      const folder = el("details", { class: "month" });
+      chips[m.key] = el("button", { type: "button", class: "chip", onclick: () => jumpTo(m.key) }, fmtMonthShort(m.key));
+      bar.append(chips[m.key]);
+    }
+    const jumpTo = (key) => {
+      const f = folders[key];
+      f.open = true;
+      f.scrollIntoView({ behavior: "smooth", block: "start" });
+      setActiveChip(key);
+    };
+    const setActiveChip = (key) => {
+      for (const [k, c] of Object.entries(chips)) c.classList.toggle("on", k === key);
+      chips[key].scrollIntoView({ block: "nearest", inline: "center" });
+    };
+    list.append(el("div", { class: "section-label" }, "All practices"), bar);
+
+    for (const m of months) {
+      const n = m.items.length;
+      const clips = m.items.reduce((t, v) => t + clipCount(v), 0);
+      const folder = el("details", { class: "month", "data-key": m.key });
+      folders[m.key] = folder;
       folder.open = openMonths.has(m.key);
       folder.addEventListener("toggle", () => { folder.open ? openMonths.add(m.key) : openMonths.delete(m.key); });
       folder.append(el("summary", {},
         el("span", { class: "folder-icon", "aria-hidden": "true" }),
-        el("span", { class: "month-name" }, fmtMonth(m.key)),
-        el("span", { class: "month-count" }, `${practices} ${practices === 1 ? "practice" : "practices"}`)));
+        el("span", { class: "month-text" },
+          el("span", { class: "month-name" }, fmtMonth(m.key)),
+          el("span", { class: "month-sub" }, `${n} ${n === 1 ? "practice" : "practices"} · ${clips} clips`)),
+        el("span", { class: "chev", "aria-hidden": "true" })));
       const grid = el("div", { class: "grid" });
-      for (const v of m.items) grid.append(tile(v));
+      m.items.forEach((v, i) => grid.append(tile(v, "", i)));
       folder.append(grid);
       list.append(folder);
     }
+
+    // Highlight the month currently on screen in the sticky bar.
+    if (monthObserver) monthObserver.disconnect();
+    if ("IntersectionObserver" in window) {
+      monthObserver = new IntersectionObserver((entries) => {
+        const hit = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (hit) setActiveChip(hit.target.dataset.key);
+      }, { rootMargin: "-120px 0px -60% 0px" });
+      Object.values(folders).forEach((f) => monthObserver.observe(f));
+    }
+    chips[months[0].key].classList.add("on");
+  }
+
+  function stat(value, label) {
+    return el("div", { class: "stat-box" }, el("strong", {}, String(value)), el("span", {}, label));
+  }
+
+  // Practice / Open Mat / Seminar / Event, from the name.
+  function practiceType(title) {
+    if (/open mat/i.test(title)) return { key: "openmat", label: "Open Mat" };
+    if (/seminar/i.test(title)) return { key: "seminar", label: "Seminar" };
+    if (/practice/i.test(title)) return { key: "practice", label: "Practice" };
+    return { key: "event", label: "Event" };
   }
 
   // One practice card: thumbnail on top, name and day underneath. kind = "hero" for the big latest card.
-  function tile(v, kind = "") {
+  function tile(v, kind = "", index = 0) {
     const isDrive = v.source === "drive";
     const nClips = isDrive ? v.clips.length : 1;
     const thumbSrc = isDrive ? (v.clips[0] ? driveThumbUrl(v.clips[0].id) : "") : thumbUrl(v.youtube_id);
     const img = el("img", { src: thumbSrc, alt: "", loading: kind === "hero" ? "eager" : "lazy" });
+    img.addEventListener("load", () => img.classList.add("loaded"));
     img.addEventListener("error", () => img.remove());
-    const meta = [fmtWeekday(v.practice_date), nClips > 1 ? `${nClips} clips` : null].filter(Boolean).join(" · ");
+    const type = practiceType(v.title);
+    const d = toLocalDate(v.practice_date);
+    const dateChip = el("span", { class: "date-chip", "aria-hidden": "true" },
+      el("span", { class: "dm" }, d.toLocaleDateString(undefined, { month: "short" })),
+      el("span", { class: "dd" }, String(d.getDate())));
+    const typeChip = type.key !== "practice" ? el("span", { class: "type-chip t-" + type.key }, type.label) : null;
+    const clipsChip = nClips > 1 ? el("span", { class: "clips-chip" }, `${nClips} clips`) : null;
     const body = el("div", { class: "tile-body" },
       el("h4", {}, v.title),
-      el("p", { class: "tile-meta" }, meta),
+      el("p", { class: "tile-meta" }, kind === "hero" ? fmtDay(v.practice_date) : fmtWeekdayOnly(v.practice_date)),
       v.notes ? el("p", { class: "tile-notes" }, v.notes) : null);
     if (isAdmin && !isDrive) {
       body.append(el("button", { class: "del", type: "button", onclick: (e) => { e.stopPropagation(); onDelete(v); } }, "Delete"));
     }
     return el("div", {
       class: "tile " + kind, role: "button", tabindex: "0", "aria-label": `Play ${v.title}`,
+      style: `--i:${Math.min(index, 12)}`,
       onclick: () => openPlayer(v),
       onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPlayer(v); } },
-    }, el("div", { class: "thumb" }, img, el("span", { class: "play", "aria-hidden": "true" })), body);
+    }, el("div", { class: "thumb" }, img, dateChip, typeChip, clipsChip, el("span", { class: "play", "aria-hidden": "true" })), body);
   }
 
   function setAdmin(on) {
