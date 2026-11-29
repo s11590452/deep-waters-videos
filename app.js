@@ -223,11 +223,15 @@
     chips[months[0].key].classList.add("on");
   }
 
-  // Practice / Open Mat / Seminar / Event, from the name.
-  function practiceType(title) {
+  // Practice / Open Mat / Seminar / Event, from the name and day.
+  // Fridays are open mat, so any Friday practice is tagged Open Mat.
+  function practiceType(title, ymd) {
     if (/open mat/i.test(title)) return { key: "openmat", label: "Open Mat" };
     if (/seminar/i.test(title)) return { key: "seminar", label: "Seminar" };
-    if (/practice/i.test(title)) return { key: "practice", label: "Practice" };
+    if (/practice/i.test(title)) {
+      if (ymd && toLocalDate(ymd).getDay() === 5) return { key: "openmat", label: "Open Mat" };
+      return { key: "practice", label: "Practice" };
+    }
     return { key: "event", label: "Event" };
   }
 
@@ -239,7 +243,7 @@
     const img = el("img", { src: thumbSrc, alt: "", loading: kind === "hero" ? "eager" : "lazy" });
     img.addEventListener("load", () => img.classList.add("loaded"));
     img.addEventListener("error", () => img.remove());
-    const type = practiceType(v.title);
+    const type = practiceType(v.title, v.practice_date);
     const d = toLocalDate(v.practice_date);
     const dateChip = el("span", { class: "date-chip", "aria-hidden": "true" },
       el("span", { class: "dm" }, d.toLocaleDateString(undefined, { month: "short" })),
