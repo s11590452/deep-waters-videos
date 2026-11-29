@@ -138,5 +138,16 @@ dialog.sheet::backdrop { background: rgba(1, 40, 21, .55); }
 }
 .frame { position: relative; aspect-ratio: 16/9; background: #000; border-radius: 12px; overflow: hidden; }
 .frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.badge {
+  position: absolute; right: 6px; bottom: 6px; z-index: 1;
+  background: rgba(1, 104, 55, .92); color: #fff; font-size: .7rem; font-weight: 700;
+  padding: 2px 7px; border-radius: 999px;
+}
+.clips { display: flex; gap: 8px; overflow-x: auto; padding: 12px 0 2px; -webkit-overflow-scrolling: touch; }
+.clip {
+  flex: none; border: 1px solid #c9e3d3; background: var(--green-tint); color: var(--green-dark);
+  font: inherit; font-size: .85rem; font-weight: 600; padding: 8px 14px; border-radius: 999px; cursor: pointer;
+}
+.clip.on { background: var(--green); border-color: var(--green); color: #fff; }
 .notes { white-space: pre-wrap; color: var(--muted); font-size: .9rem; }
 .notes:empty { display: none; }

@@ -37,6 +37,11 @@
   const watchUrl = (id) => `https://youtu.be/${id}`;
   window.parseYouTubeId = parseYouTubeId; // exposed for quick testing
 
+  // ---------- Google Drive helpers ----------
+  const driveThumbUrl = (id) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w400`;
+  const driveEmbedUrl = (id) => `https://drive.google.com/file/d/${encodeURIComponent(id)}/preview`;
+  const driveFolderUrl = (id) => `https://drive.google.com/drive/folders/${encodeURIComponent(id)}`;
+
   // ---------- Date helpers (dates stored as YYYY-MM-DD, treated as local) ----------
   const toLocalDate = (ymd) => { const [y, m, d] = ymd.split("-").map(Number); return new Date(y, m - 1, d); };
   const todayYMD = () => {
@@ -63,7 +68,8 @@
   };
   const demoSave = (list) => { try { localStorage.setItem(DEMO_KEY, JSON.stringify(list)); } catch {} };
 
-  async function fetchVideos() {
+  // Videos the admin added in the app (YouTube links, stored in Supabase).
+  async function fetchYouTubeVideos() {
     if (DEMO) return demoLoad();
     const { data, error } = await db
       .from("videos")
@@ -72,6 +78,32 @@
       .order("created_at", { ascending: false });
     if (error) throw error;
     return data;
+  }
+
+  // Practices imported from the gym's Google Drive (listed in drive-practices.json).
+  async function fetchDrivePractices() {
+    const res = await fetch("drive-practices.json", { cache: "no-cache" });
+    if (!res.ok) throw new Error("drive-practices.json: HTTP " + res.status);
+    const list = await res.json();
+    return list.map((p) => ({
+      id: "drive-" + p.folder_id,
+      source: "drive",
+      title: p.title,
+      practice_date: p.practice_date,
+      notes: p.notes || null,
+      folder_id: p.folder_id,
+      clips: p.clips || [],
+      created_at: "",
+    }));
+  }
+
+  // Load both sources; if one fails, still show the other.
+  async function fetchVideos() {
+    const results = await Promise.allSettled([fetchYouTubeVideos(), fetchDrivePractices()]);
+    const ok = results.filter((r) => r.status === "fulfilled");
+    results.filter((r) => r.status === "rejected").forEach((r) => console.error(r.reason));
+    if (!ok.length) throw results[0].reason;
+    return ok.flatMap((r) => r.value);
   }
 
   async function addVideo(row) {
@@ -121,10 +153,13 @@
         currentDay = v.practice_date;
         list.append(el("h3", { class: "day" }, fmtDay(currentDay)));
       }
-      const img = el("img", { src: thumbUrl(v.youtube_id), alt: "", loading: "lazy" });
+      const isDrive = v.source === "drive";
+      const thumbSrc = isDrive ? (v.clips[0] ? driveThumbUrl(v.clips[0].id) : "") : thumbUrl(v.youtube_id);
+      const img = el("img", { src: thumbSrc, alt: "", loading: "lazy" });
       img.addEventListener("error", () => img.remove());
+      const clipCount = isDrive && v.clips.length > 1 ? el("span", { class: "badge" }, `${v.clips.length} clips`) : null;
       const info = el("div", { class: "info" }, el("h4", {}, v.title), v.notes ? el("p", {}, v.notes) : null);
-      if (isAdmin) {
+      if (isAdmin && !isDrive) {
         info.append(el("div", { class: "row-actions" },
           el("button", { class: "del", type: "button", onclick: (e) => { e.stopPropagation(); onDelete(v); } }, "Delete")));
       }
@@ -132,7 +167,7 @@
         class: "video", role: "button", tabindex: "0",
         onclick: () => openPlayer(v),
         onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPlayer(v); } },
-      }, el("div", { class: "thumb" }, img), info));
+      }, el("div", { class: "thumb" }, img, clipCount), info));
     }
   }
 
@@ -159,8 +194,27 @@
     $("p-title").textContent = v.title;
     $("p-date").textContent = fmtShort(v.practice_date);
     $("p-notes").textContent = v.notes || "";
-    $("p-frame").src = embedUrl(v.youtube_id);
-    $("p-yt").href = watchUrl(v.youtube_id);
+    const clipsBox = $("p-clips");
+    clipsBox.innerHTML = "";
+    if (v.source === "drive") {
+      const play = (i) => {
+        $("p-frame").src = driveEmbedUrl(v.clips[i].id);
+        [...clipsBox.children].forEach((b, j) => b.classList.toggle("on", i === j));
+      };
+      if (v.clips.length > 1) {
+        v.clips.forEach((c, i) => clipsBox.append(
+          el("button", { type: "button", class: "clip", title: c.name, onclick: () => play(i) }, `Clip ${i + 1}`)));
+      }
+      clipsBox.hidden = v.clips.length < 2;
+      play(0);
+      $("p-yt").href = driveFolderUrl(v.folder_id);
+      $("p-yt").textContent = "Open in Google Drive ↗";
+    } else {
+      clipsBox.hidden = true;
+      $("p-frame").src = embedUrl(v.youtube_id);
+      $("p-yt").href = watchUrl(v.youtube_id);
+      $("p-yt").textContent = "Open in YouTube app ↗";
+    }
     $("player").showModal();
   }
   function closePlayer() { $("player").close(); }

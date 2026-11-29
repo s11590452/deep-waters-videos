@@ -66,3 +66,10 @@ To remove a video from the app, tap **Delete** on it while logged in. This doesn
 
 ## How security works
 The "only admin can add or delete" rule is enforced by the database itself (Supabase Row Level Security), not just by hiding buttons. Even someone who reads the page's code can only *view* the list. Note that unlisted YouTube videos can be watched by anyone who has their link, which matches "anyone can watch".
+
+---
+
+## Google Drive practices
+`drive-practices.json` lists practices imported from the gym's shared Google Drive folder (currently **November 2026**). Each Drive practice folder appears as one entry, using the folder's name. All its videos (including any in a `Media` subfolder) can be played as Clip 1, Clip 2, and so on. Photos are skipped. The files must stay shared as "Anyone with the link can view."
+
+These entries are read-only in the app. To add more months, ask Claude to import them, or add entries to `drive-practices.json` in the same format.
