@@ -67,15 +67,6 @@ h1 { margin: 16px 0 0; line-height: 0; }
 .muted { color: var(--muted); }
 .center { text-align: center; }
 
-/* ---------- Stats strip ---------- */
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 6px; }
-.stat-box {
-  display: flex; flex-direction: column; align-items: center; padding: 10px 4px 9px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
-}
-.stat-box strong { font-family: var(--display); font-size: 1.6rem; line-height: 1; font-weight: 700; color: var(--text); }
-.stat-box span { margin-top: 3px; font-size: .68rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
-
 /* ---------- Section labels ---------- */
 .section-label {
   display: flex; align-items: center; gap: 10px;

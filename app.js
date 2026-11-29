@@ -166,12 +166,9 @@
     }
     if (!openMonths) openMonths = new Set([months[0].key]); // newest month starts open
 
-    // Quick stats + latest practice, shown large at the top.
+    // Latest practice, shown large at the top.
     const clipCount = (v) => (v.source === "drive" ? v.clips.length : 1);
-    const clipTotal = sorted.reduce((n, v) => n + clipCount(v), 0);
     list.append(
-      el("div", { class: "stats" },
-        stat(sorted.length, "Practices"), stat(clipTotal, "Clips"), stat(months.length, "Months")),
       el("div", { class: "section-label" }, "Latest"),
       tile(sorted[0], "hero"));
 
@@ -224,10 +221,6 @@
       Object.values(folders).forEach((f) => monthObserver.observe(f));
     }
     chips[months[0].key].classList.add("on");
-  }
-
-  function stat(value, label) {
-    return el("div", { class: "stat-box" }, el("strong", {}, String(value)), el("span", {}, label));
   }
 
   // Practice / Open Mat / Seminar / Event, from the name.
