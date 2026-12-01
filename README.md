@@ -72,4 +72,9 @@ The "only admin can add or delete" rule is enforced by the database itself (Supa
 ## Google Drive practices
 `drive-practices.json` lists practices imported from the gym's shared Google Drive folder (currently **May through November 2026**). Each Drive practice folder appears as one entry, using the folder's name. All its videos (including any in a `Media` subfolder) can be played as Clip 1, Clip 2, and so on. Photos are skipped. The files must stay shared as "Anyone with the link can view."
 
-These entries are read-only in the app. To add more months, ask Claude to import them, or add entries to `drive-practices.json` in the same format.
+These entries are read-only in the app.
+
+## Adding videos with YouTube links
+In the app, tap **Admin**, log in, and fill in the form. Pick the **Type** (Practice, Open Mat, Event or Seminar); Fridays default to Open Mat. Videos with the same date and type are grouped into one practice card, and each video becomes a clip named after the "Clip name" you enter (for example "Advanced" or "All Levels"). For events and seminars, the first clip's name becomes the card title (for example "11/28/26 NAGA Orlando"). In the player, the admin can change a practice's type or delete a single clip.
+
+If your database was created before December 2026, run the "Session type" section at the bottom of `supabase-setup.sql` once in the Supabase SQL Editor. To add more months, ask Claude to import them, or add entries to `drive-practices.json` in the same format.

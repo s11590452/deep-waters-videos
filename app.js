@@ -46,6 +46,49 @@
   const driveFileUrl = (id) => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
   const driveFolderUrl =(id) => `https://drive.google.com/drive/folders/${encodeURIComponent(id)}`;
 
+  // ---------- Session types ----------
+  const TYPES = { practice: "Practice", openmat: "Open Mat", event: "Event", seminar: "Seminar" };
+  const isFriday = (ymd) => toLocalDate(ymd).getDay() === 5;
+  const defaultTypeFor = (ymd) => (ymd && isFriday(ymd) ? "openmat" : "practice");
+  const mmddyy = (ymd) => `${ymd.slice(5, 7)}/${ymd.slice(8, 10)}/${ymd.slice(2, 4)}`;
+  // Clip names drop a leading date ("11/30/26 Advanced" -> "Advanced").
+  const stripDate = (t) => String(t || "").replace(/^\s*\d{1,2}\/\d{1,2}\/\d{2,4}\s*[-–—:]?\s*/, "").trim();
+
+  // Type of a YouTube row: the type picked when it was added; older rows are guessed from the title.
+  function rowType(r) {
+    if (r.session_type && TYPES[r.session_type]) return r.session_type;
+    const t = r.title || "";
+    if (/open mat/i.test(t)) return "openmat";
+    if (/seminar/i.test(t)) return "seminar";
+    if (/naga|newbreed|tournament|competition|event/i.test(t)) return "event";
+    return defaultTypeFor(r.practice_date);
+  }
+
+  // YouTube videos with the same date and type become one practice with several clips.
+  function groupYouTube(rows) {
+    const groups = new Map();
+    const ordered = [...rows].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+    for (const r of ordered) {
+      const type = rowType(r);
+      const key = r.practice_date + "|" + type;
+      if (!groups.has(key)) groups.set(key, { id: "yt-" + key, source: "youtube", practice_date: r.practice_date, session_type: type, clips: [], created_at: "" });
+      const g = groups.get(key);
+      g.clips.push({ rowId: r.id, youtube_id: r.youtube_id, rawTitle: r.title, name: stripDate(r.title), notes: r.notes || null });
+      if (String(r.created_at) > g.created_at) g.created_at = String(r.created_at);
+    }
+    for (const g of groups.values()) {
+      g.clips.forEach((c, i) => { if (!c.name) c.name = `Clip ${i + 1}`; });
+      const first = g.clips[0];
+      if ((g.session_type === "event" || g.session_type === "seminar") && stripDate(first.rawTitle)) {
+        g.title = `${mmddyy(g.practice_date)} ${stripDate(first.rawTitle)}`;
+      } else {
+        g.title = `${mmddyy(g.practice_date)} ${TYPES[g.session_type]}`;
+      }
+      g.notes = (g.clips.find((c) => c.notes) || {}).notes || null;
+    }
+    return [...groups.values()];
+  }
+
   // ---------- Date helpers (dates stored as YYYY-MM-DD, treated as local) ----------
   const toLocalDate = (ymd) => { const [y, m, d] = ymd.split("-").map(Number); return new Date(y, m - 1, d); };
   const todayYMD = () => {
@@ -107,7 +150,7 @@
 
   // Load both sources; if one fails, still show the other.
   async function fetchVideos() {
-    const results = await Promise.allSettled([fetchYouTubeVideos(), fetchDrivePractices()]);
+    const results = await Promise.allSettled([fetchYouTubeVideos().then(groupYouTube), fetchDrivePractices()]);
     const ok = results.filter((r) => r.status === "fulfilled");
     results.filter((r) => r.status === "rejected").forEach((r) => console.error(r.reason));
     if (!ok.length) throw results[0].reason;
@@ -122,6 +165,12 @@
       return;
     }
     const { error } = await db.from("videos").insert(row);
+    if (error) throw error;
+  }
+
+  async function setType(rowIds, type) {
+    if (DEMO) { demoSave(demoLoad().map((r) => (rowIds.includes(r.id) ? { ...r, session_type: type } : r))); return; }
+    const { error } = await db.from("videos").update({ session_type: type }).in("id", rowIds);
     if (error) throw error;
   }
 
@@ -167,7 +216,7 @@
     if (!openMonths) openMonths = new Set([months[0].key]); // newest month starts open
 
     // Latest practice, shown large at the top.
-    const clipCount = (v) => (v.source === "drive" ? v.clips.length : 1);
+    const clipCount = (v) => v.clips.length;
     list.append(
       el("div", { class: "section-label" }, "Latest"),
       tile(sorted[0], "hero"));
@@ -225,7 +274,8 @@
 
   // Practice / Open Mat / Seminar / Event, from the name and day.
   // Fridays are open mat, so any Friday practice is tagged Open Mat.
-  function practiceType(title, ymd) {
+  function practiceType(title, ymd, explicit) {
+    if (explicit && TYPES[explicit]) return { key: explicit, label: TYPES[explicit] };
     if (/open mat/i.test(title)) return { key: "openmat", label: "Open Mat" };
     if (/seminar/i.test(title)) return { key: "seminar", label: "Seminar" };
     if (/practice/i.test(title)) {
@@ -238,12 +288,12 @@
   // One practice card: thumbnail on top, name and day underneath. kind = "hero" for the big latest card.
   function tile(v, kind = "", index = 0) {
     const isDrive = v.source === "drive";
-    const nClips = isDrive ? v.clips.length : 1;
-    const thumbSrc = isDrive ? (v.clips[0] ? driveThumbUrl(v.clips[0].id) : "") : thumbUrl(v.youtube_id);
+    const nClips = v.clips.length;
+    const thumbSrc = !v.clips[0] ? "" : isDrive ? driveThumbUrl(v.clips[0].id) : thumbUrl(v.clips[0].youtube_id);
     const img = el("img", { src: thumbSrc, alt: "", loading: kind === "hero" ? "eager" : "lazy" });
     img.addEventListener("load", () => img.classList.add("loaded"));
     img.addEventListener("error", () => img.remove());
-    const type = practiceType(v.title, v.practice_date);
+    const type = practiceType(v.title, v.practice_date, v.session_type);
     const d = toLocalDate(v.practice_date);
     const dateChip = el("span", { class: "date-chip", "aria-hidden": "true" },
       el("span", { class: "dm" }, d.toLocaleDateString(undefined, { month: "short" })),
@@ -254,9 +304,6 @@
       el("h4", {}, v.title),
       el("p", { class: "tile-meta" }, kind === "hero" ? fmtDay(v.practice_date) : fmtWeekdayOnly(v.practice_date)),
       v.notes ? el("p", { class: "tile-notes" }, v.notes) : null);
-    if (isAdmin && !isDrive) {
-      body.append(el("button", { class: "del", type: "button", onclick: (e) => { e.stopPropagation(); onDelete(v); } }, "Delete"));
-    }
     return el("div", {
       class: "tile " + kind, role: "button", tabindex: "0", "aria-label": `Play ${v.title}`,
       style: `--i:${Math.min(index, 12)}`,
@@ -306,16 +353,66 @@
       play(0);
       $("p-yt").href = driveFolderUrl(v.folder_id);
       $("p-yt").textContent = "All files & photos in Drive ↗";
+      $("p-admin").hidden = true;
     } else {
-      clipsBox.hidden = true;
+      // YouTube practice: one or more clips, named when they were added.
       $("p-drive").hidden = true;
       $("p-hint").hidden = true;
-      $("p-frame").src = embedUrl(v.youtube_id);
-      $("p-yt").href = watchUrl(v.youtube_id);
+      const play = (i) => {
+        const c = v.clips[i];
+        currentClip = c;
+        $("p-frame").src = embedUrl(c.youtube_id);
+        $("p-yt").href = watchUrl(c.youtube_id);
+        $("p-notes").textContent = c.notes || "";
+        [...clipsBox.children].forEach((b, j) => b.classList.toggle("on", i === j));
+      };
+      if (v.clips.length > 1) {
+        v.clips.forEach((c, i) => clipsBox.append(el("button", { type: "button", class: "clip", onclick: () => play(i) }, c.name)));
+      }
+      clipsBox.hidden = v.clips.length < 2;
       $("p-yt").textContent = "Open in YouTube app ↗";
+      currentPractice = v;
+      $("p-admin").hidden = !isAdmin;
+      $("p-admin-msg").textContent = "";
+      markSeg($("p-type"), v.session_type);
+      play(0);
     }
     $("player").showModal();
   }
+
+  let currentPractice = null;
+  let currentClip = null;
+  const markSeg = (seg, type) => seg.querySelectorAll("button").forEach((b) => {
+    const on = b.dataset.type === type;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-checked", on ? "true" : "false");
+  });
+
+  // A friendlier message when the database is missing the new "type" column.
+  const saveError = (err) => /session_type/i.test((err && err.message) || "")
+    ? "The database needs a one-time update: run the 'Session type' lines from supabase-setup.sql in Supabase."
+    : "Couldn't save: " + ((err && err.message) || "unknown error");
+
+  $("p-type").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-type]");
+    if (!b || !currentPractice || b.dataset.type === currentPractice.session_type) return;
+    const msg = $("p-admin-msg");
+    msg.className = "msg"; msg.textContent = "Saving…";
+    try {
+      await setType(currentPractice.clips.map((c) => c.rowId), b.dataset.type);
+      closePlayer();
+      await refresh();
+    } catch (err) {
+      msg.className = "msg err"; msg.textContent = saveError(err);
+    }
+  });
+
+  $("p-del").addEventListener("click", async () => {
+    if (!currentClip) return;
+    if (!confirm(`Delete the clip "${currentClip.name}"?\n\n(This removes it from the app only – the video stays on YouTube.)`)) return;
+    try { await deleteVideo(currentClip.rowId); closePlayer(); await refresh(); }
+    catch (err) { $("p-admin-msg").className = "msg err"; $("p-admin-msg").textContent = "Couldn't delete: " + (err.message || "unknown error"); }
+  });
   function closePlayer() { $("player").close(); }
   $("player").addEventListener("close", () => { $("p-frame").src = "about:blank"; });
   $("p-close").addEventListener("click", closePlayer);
@@ -348,6 +445,24 @@
 
   // ---------- Admin: add / delete ----------
   $("f-date").value = todayYMD();
+  let formType = defaultTypeFor($("f-date").value);
+  let typeTouched = false;
+  const setFormType = (t) => {
+    formType = t;
+    markSeg($("f-type"), t);
+    const named = t === "event" || t === "seminar";
+    $("f-title-label").textContent = named ? "Event name / clip name" : "Clip name";
+    $("f-title").placeholder = named ? "e.g. NAGA Orlando" : "e.g. Advanced, All Levels, Round 1";
+  };
+  setFormType(formType);
+  $("f-type").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-type]");
+    if (!b) return;
+    typeTouched = true;
+    setFormType(b.dataset.type);
+  });
+  // Fridays default to Open Mat until a type is picked by hand.
+  $("f-date").addEventListener("change", () => { if (!typeTouched && $("f-date").value) setFormType(defaultTypeFor($("f-date").value)); });
 
   $("f-url").addEventListener("input", () => {
     const box = $("url-preview");
@@ -366,34 +481,30 @@
     const msg = $("add-msg");
     const id = parseYouTubeId($("f-url").value);
     if (!id) { msg.className = "msg err"; msg.textContent = "Please paste a valid YouTube link."; return; }
+    const date = $("f-date").value;
     const row = {
       youtube_id: id,
-      title: $("f-title").value.trim(),
-      practice_date: $("f-date").value,
+      title: $("f-title").value.trim() || mmddyy(date),
+      practice_date: date,
+      session_type: formType,
       notes: $("f-notes").value.trim() || null,
     };
     $("add-btn").disabled = true;
     msg.className = "msg"; msg.textContent = "Saving…";
     try {
       await addVideo(row);
-      $("add-form").reset();
-      $("f-date").value = todayYMD();
+      // Keep the date and type so the next clip of the same practice is quick to add.
+      $("f-url").value = ""; $("f-title").value = ""; $("f-notes").value = "";
       $("url-preview").hidden = true;
-      msg.className = "msg ok"; msg.textContent = "Added!";
+      msg.className = "msg ok"; msg.textContent = `Added to ${mmddyy(date)} ${TYPES[formType]}!`;
       await refresh();
     } catch (err) {
       console.error(err);
-      msg.className = "msg err"; msg.textContent = "Couldn't save: " + (err.message || "unknown error");
+      msg.className = "msg err"; msg.textContent = saveError(err);
     } finally {
       $("add-btn").disabled = false;
     }
   });
-
-  async function onDelete(v) {
-    if (!confirm(`Delete "${v.title}"?\n\n(This removes it from the app only – the video stays on YouTube.)`)) return;
-    try { await deleteVideo(v.id); await refresh(); }
-    catch (err) { alert("Couldn't delete: " + (err.message || "unknown error")); }
-  }
 
   // ---------- Start ----------
   if (DEMO) {

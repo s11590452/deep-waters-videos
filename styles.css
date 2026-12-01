@@ -17,6 +17,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html, body { margin: 0; background: var(--bg); }
 
@@ -279,3 +280,18 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, .72); }
 .hint { margin: 8px 0 0; color: var(--muted); font-size: .8rem; text-align: center; }
 .notes { white-space: pre-wrap; color: var(--muted); font-size: .9rem; }
 .notes:empty { display: none; }
+
+/* ---------- Type picker (admin) ---------- */
+.field-label { font-size: .85rem; color: var(--muted); margin-top: 12px; font-weight: 600; }
+.seg { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.seg button {
+  flex: 1 1 auto; min-height: 40px; padding: 8px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--muted);
+  font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer;
+}
+.seg button.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.seg button[data-type="openmat"].on { background: #5cc8f0; border-color: #5cc8f0; color: #0b0f0d; }
+.seg button[data-type="event"].on, .seg button[data-type="seminar"].on { background: #f6c048; border-color: #f6c048; color: #0b0f0d; }
+.hint.left { text-align: left; margin-top: 6px; }
+.p-admin { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.p-admin .del { margin-top: 10px; font-size: .9rem; }

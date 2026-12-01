@@ -42,12 +42,20 @@
         <input id="f-url" type="url" inputmode="url" placeholder="https://youtu.be/…" required>
       </label>
       <div id="url-preview" class="url-preview" hidden></div>
-      <label>Title
-        <input id="f-title" type="text" placeholder="e.g. Guard passing – knee cut" required maxlength="120">
-      </label>
       <label>Practice date
         <input id="f-date" type="date" required>
       </label>
+      <div class="field-label" id="f-type-label">Type</div>
+      <div id="f-type" class="seg" role="radiogroup" aria-labelledby="f-type-label">
+        <button type="button" role="radio" data-type="practice">Practice</button>
+        <button type="button" role="radio" data-type="openmat">Open Mat</button>
+        <button type="button" role="radio" data-type="event">Event</button>
+        <button type="button" role="radio" data-type="seminar">Seminar</button>
+      </div>
+      <label><span id="f-title-label">Clip name</span> <span class="muted">(optional)</span>
+        <input id="f-title" type="text" placeholder="e.g. Advanced, All Levels, Round 1" maxlength="120">
+      </label>
+      <p class="hint left" id="f-group-hint">Videos with the same date and type are grouped into one practice.</p>
       <label>Notes <span class="muted">(optional)</span>
         <textarea id="f-notes" rows="2" maxlength="1000" placeholder="What was covered"></textarea>
       </label>
@@ -80,6 +88,17 @@
       <p id="p-hint" class="hint" hidden>Video says "sign in"? Tap the button above to watch in the Google Drive app or in Safari while signed in to Google.</p>
       <p id="p-notes" class="notes"></p>
       <a id="p-yt" class="link-btn" target="_blank" rel="noopener">Open in YouTube app ↗</a>
+      <div id="p-admin" class="p-admin" hidden>
+        <div class="field-label">Type <span class="muted">(whole practice)</span></div>
+        <div id="p-type" class="seg" role="radiogroup" aria-label="Practice type">
+          <button type="button" role="radio" data-type="practice">Practice</button>
+          <button type="button" role="radio" data-type="openmat">Open Mat</button>
+          <button type="button" role="radio" data-type="event">Event</button>
+          <button type="button" role="radio" data-type="seminar">Seminar</button>
+        </div>
+        <button id="p-del" class="del" type="button">Delete this clip</button>
+        <p id="p-admin-msg" class="msg" role="status"></p>
+      </div>
     </div>
   </dialog>
 

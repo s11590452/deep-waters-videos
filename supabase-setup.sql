@@ -41,3 +41,24 @@ grant insert, delete on public.videos to authenticated;
 
 -- Make the API notice the new table immediately.
 notify pgrst, 'reload schema';
+
+-- ---------------------------------------------------------------------------
+-- Session type (Practice / Open Mat / Event / Seminar). Run this once if your
+-- database was set up before December 2026. Safe to run again.
+-- Uses the admin email set above.
+-- ---------------------------------------------------------------------------
+alter table public.videos add column if not exists session_type text not null default 'practice';
+alter table public.videos drop constraint if exists videos_session_type_check;
+alter table public.videos add constraint videos_session_type_check
+  check (session_type in ('practice', 'openmat', 'event', 'seminar'));
+
+drop policy if exists "Admin can update videos" on public.videos;
+create policy "Admin can update videos"
+  on public.videos for update
+  to authenticated
+  using ((auth.jwt() ->> 'email') = 'deepwatersgrapplingclub@gmail.com')
+  with check ((auth.jwt() ->> 'email') = 'deepwatersgrapplingclub@gmail.com');
+
+grant update on public.videos to authenticated;
+
+notify pgrst, 'reload schema';
