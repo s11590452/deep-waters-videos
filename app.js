@@ -239,11 +239,12 @@
       chips[m.key] = el("button", { type: "button", class: "chip", onclick: () => jumpTo(m.key) }, fmtMonthShort(m.key));
       bar.append(chips[m.key]);
     }
+    // Open the chosen month and close the others, then scroll to it once the layout settles.
     const jumpTo = (key) => {
-      const f = folders[key];
-      f.open = true;
-      f.scrollIntoView({ behavior: "smooth", block: "start" });
+      for (const [k, f] of Object.entries(folders)) f.open = k === key;
+      openMonths = new Set([key]);
       setActiveChip(key);
+      requestAnimationFrame(() => folders[key].scrollIntoView({ behavior: "smooth", block: "start" }));
     };
     const setActiveChip = (key) => {
       for (const [k, c] of Object.entries(chips)) c.classList.toggle("on", k === key);
