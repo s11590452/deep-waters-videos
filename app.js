@@ -73,7 +73,7 @@
       const key = r.practice_date + "|" + type;
       if (!groups.has(key)) groups.set(key, { id: "yt-" + key, source: "youtube", practice_date: r.practice_date, session_type: type, clips: [], created_at: "" });
       const g = groups.get(key);
-      g.clips.push({ rowId: r.id, youtube_id: r.youtube_id, rawTitle: r.title, name: stripDate(r.title), notes: r.notes || null });
+      g.clips.push({ rowId: r.id, youtube_id: r.youtube_id, rawTitle: r.title, name: stripDate(r.title), notes: r.notes || null, practice_date: r.practice_date, session_type: type });
       if (String(r.created_at) > g.created_at) g.created_at = String(r.created_at);
     }
     for (const g of groups.values()) {
@@ -168,10 +168,20 @@
     if (error) throw error;
   }
 
+  const EDIT_BLOCKED = "The database didn't allow the change. Run the 'Session type' section of supabase-setup.sql in Supabase, then try again.";
+
   async function setType(rowIds, type) {
     if (DEMO) { demoSave(demoLoad().map((r) => (rowIds.includes(r.id) ? { ...r, session_type: type } : r))); return; }
-    const { error } = await db.from("videos").update({ session_type: type }).in("id", rowIds);
+    const { data, error } = await db.from("videos").update({ session_type: type }).in("id", rowIds).select("id");
     if (error) throw error;
+    if (!data || !data.length) throw new Error(EDIT_BLOCKED);
+  }
+
+  async function updateVideo(rowId, fields) {
+    if (DEMO) { demoSave(demoLoad().map((r) => (r.id === rowId ? { ...r, ...fields } : r))); return; }
+    const { data, error } = await db.from("videos").update(fields).eq("id", rowId).select("id");
+    if (error) throw error;
+    if (!data || !data.length) throw new Error(EDIT_BLOCKED);
   }
 
   async function deleteVideo(id) {
@@ -407,6 +417,73 @@
     }
   });
 
+  // ---------- Admin: edit one clip ----------
+  let editing = null; // the clip being edited
+  let editType = "practice";
+  const setEditType = (t) => {
+    editType = t;
+    markSeg($("e-type"), t);
+    $("e-title-label").textContent = t === "event" || t === "seminar" ? "Event name / clip name" : "Clip name";
+  };
+
+  $("p-edit").addEventListener("click", () => {
+    if (!currentClip) return;
+    editing = currentClip;
+    $("e-sub").textContent = currentPractice ? currentPractice.title : "";
+    $("e-url").value = watchUrl(editing.youtube_id);
+    $("e-date").value = editing.practice_date;
+    setEditType(editing.session_type);
+    $("e-title").value = stripDate(editing.rawTitle);
+    $("e-notes").value = editing.notes || "";
+    $("e-msg").className = "msg"; $("e-msg").textContent = "";
+    showPreview($("e-preview"), "");
+    closePlayer();
+    $("edit").showModal();
+  });
+  $("e-type").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-type]");
+    if (b) setEditType(b.dataset.type);
+  });
+  $("e-url").addEventListener("input", () => showPreview($("e-preview"), $("e-url").value));
+  $("e-close").addEventListener("click", () => $("edit").close());
+  $("edit").addEventListener("click", (e) => { if (e.target === $("edit")) $("edit").close(); });
+
+  $("edit-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!editing) return;
+    const msg = $("e-msg");
+    const id = parseYouTubeId($("e-url").value);
+    if (!id) { msg.className = "msg err"; msg.textContent = "Please paste a valid YouTube link."; return; }
+    const date = $("e-date").value;
+    if (!date) { msg.className = "msg err"; msg.textContent = "Please pick a date."; return; }
+    if (!confirmDate(date)) return;
+    const fields = {
+      youtube_id: id,
+      title: $("e-title").value.trim() || mmddyy(date),
+      practice_date: date,
+      session_type: editType,
+      notes: $("e-notes").value.trim() || null,
+    };
+    $("e-save").disabled = true;
+    msg.className = "msg"; msg.textContent = "Saving…";
+    try {
+      await updateVideo(editing.rowId, fields);
+      $("edit").close();
+      await refresh();
+    } catch (err) {
+      console.error(err);
+      msg.className = "msg err"; msg.textContent = saveError(err);
+    } finally {
+      $("e-save").disabled = false;
+    }
+  });
+
+  // Guard against typos like 2062: ask before saving a date more than 3 days ahead.
+  function confirmDate(ymd) {
+    const ahead = (toLocalDate(ymd) - toLocalDate(todayYMD())) / 86400000;
+    return ahead <= 3 || confirm(`That date is ${fmtShort(ymd)}, which is in the future. Save it anyway?`);
+  }
+
   $("p-del").addEventListener("click", async () => {
     if (!currentClip) return;
     if (!confirm(`Delete the clip "${currentClip.name}"?\n\n(This removes it from the app only – the video stays on YouTube.)`)) return;
@@ -464,9 +541,8 @@
   // Fridays default to Open Mat until a type is picked by hand.
   $("f-date").addEventListener("change", () => { if (!typeTouched && $("f-date").value) setFormType(defaultTypeFor($("f-date").value)); });
 
-  $("f-url").addEventListener("input", () => {
-    const box = $("url-preview");
-    const raw = $("f-url").value.trim();
+  function showPreview(box, value) {
+    const raw = String(value || "").trim();
     box.innerHTML = "";
     if (!raw) { box.hidden = true; return; }
     const id = parseYouTubeId(raw);
@@ -474,7 +550,8 @@
     box.classList.toggle("bad", !id);
     if (id) box.append(el("img", { src: thumbUrl(id), alt: "" }), el("span", {}, "Looks good ✓"));
     else box.append(el("span", {}, "That doesn't look like a YouTube link."));
-  });
+  }
+  $("f-url").addEventListener("input", () => showPreview($("url-preview"), $("f-url").value));
 
   $("add-form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -482,6 +559,7 @@
     const id = parseYouTubeId($("f-url").value);
     if (!id) { msg.className = "msg err"; msg.textContent = "Please paste a valid YouTube link."; return; }
     const date = $("f-date").value;
+    if (!confirmDate(date)) return;
     const row = {
       youtube_id: id,
       title: $("f-title").value.trim() || mmddyy(date),

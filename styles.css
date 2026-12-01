@@ -295,3 +295,9 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, .72); }
 .hint.left { text-align: left; margin-top: 6px; }
 .p-admin { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .p-admin .del { margin-top: 10px; font-size: .9rem; }
+
+/* ---------- Edit clip (admin) ---------- */
+.p-admin-actions { display: flex; gap: 18px; align-items: center; margin-top: 10px; }
+.p-admin-actions .del { margin-top: 0; }
+.edit-btn { background: none; border: 0; padding: 6px 0; color: var(--accent); font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
+#edit .sheet-inner { overflow-y: auto; max-height: 88vh; }

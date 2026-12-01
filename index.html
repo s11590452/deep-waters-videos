@@ -39,7 +39,7 @@
     </div>
     <form id="add-form" autocomplete="off">
       <label>YouTube link
-        <input id="f-url" type="url" inputmode="url" placeholder="https://youtu.be/…" required>
+        <input id="f-url" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://youtu.be/…" required>
       </label>
       <div id="url-preview" class="url-preview" hidden></div>
       <label>Practice date
@@ -96,10 +96,49 @@
           <button type="button" role="radio" data-type="event">Event</button>
           <button type="button" role="radio" data-type="seminar">Seminar</button>
         </div>
-        <button id="p-del" class="del" type="button">Delete this clip</button>
+        <div class="p-admin-actions">
+          <button id="p-edit" class="edit-btn" type="button">Edit this clip</button>
+          <button id="p-del" class="del" type="button">Delete this clip</button>
+        </div>
         <p id="p-admin-msg" class="msg" role="status"></p>
       </div>
     </div>
+  </dialog>
+
+  <!-- Admin: edit one clip -->
+  <dialog id="edit" class="sheet">
+    <form id="edit-form" class="sheet-inner" autocomplete="off">
+      <div class="sheet-head">
+        <div>
+          <h3>Edit clip</h3>
+          <p id="e-sub" class="muted"></p>
+        </div>
+        <button id="e-close" class="close" type="button" aria-label="Close">✕</button>
+      </div>
+      <label>YouTube link
+        <input id="e-url" type="text" inputmode="url" autocapitalize="off" spellcheck="false" required>
+      </label>
+      <div id="e-preview" class="url-preview" hidden></div>
+      <label>Practice date
+        <input id="e-date" type="date" required>
+      </label>
+      <div class="field-label" id="e-type-label">Type</div>
+      <div id="e-type" class="seg" role="radiogroup" aria-labelledby="e-type-label">
+        <button type="button" role="radio" data-type="practice">Practice</button>
+        <button type="button" role="radio" data-type="openmat">Open Mat</button>
+        <button type="button" role="radio" data-type="event">Event</button>
+        <button type="button" role="radio" data-type="seminar">Seminar</button>
+      </div>
+      <label><span id="e-title-label">Clip name</span> <span class="muted">(optional)</span>
+        <input id="e-title" type="text" maxlength="120">
+      </label>
+      <label>Notes <span class="muted">(optional)</span>
+        <textarea id="e-notes" rows="2" maxlength="1000" placeholder="What was covered"></textarea>
+      </label>
+      <p class="hint left">Changing the date or type moves this clip to that day's practice card.</p>
+      <button id="e-save" class="primary" type="submit">Save changes</button>
+      <p id="e-msg" class="msg" role="status"></p>
+    </form>
   </dialog>
 
   <!-- Admin login -->
